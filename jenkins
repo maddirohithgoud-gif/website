@@ -1,0 +1,68 @@
+pipeline {
+    agent any
+
+    environment {
+        DOCKERHUB_USERNAME = "rohith1289"
+        IMAGE_NAME = "fooddash"
+        IMAGE_TAG = "latest"
+    }
+
+    stages {
+
+        stage('Checkout Code') {
+            steps {
+                echo "Pulling FoodDash Website Code..."
+                checkout scm
+            }
+        }
+
+        stage('Build Docker Image') {
+            steps {
+                echo "Building Docker Image for FoodDash..."
+                sh "docker build -t ${IMAGE_NAME}:${IMAGE_TAG} ."
+            }
+        }
+
+        stage('Tag Docker Image') {
+            steps {
+                echo "Tagging Image for Docker Hub..."
+                sh "docker tag ${IMAGE_NAME}:${IMAGE_TAG} ${DOCKERHUB_USERNAME}/${IMAGE_NAME}:${IMAGE_TAG}"
+            }
+        }
+
+        stage('Docker Login & Push Image') {
+            steps {
+                echo "Logging into Docker Hub and pushing image..."
+
+                withCredentials([usernamePassword(
+                    credentialsId: 'dockerhub',
+                    usernameVariable: 'USER',
+                    passwordVariable: 'PASS'
+                )]) {
+
+                    sh "echo \$PASS | docker login -u \$USER --password-stdin"
+                    sh "docker push ${DOCKERHUB_USERNAME}/${IMAGE_NAME}:${IMAGE_TAG}"
+                }
+            }
+        }
+
+        /* ===== OPTIONAL: ENABLE LATER FOR KUBERNETES =====
+        stage('Deploy to Kubernetes') {
+            steps {
+                sh 'kubectl apply -f k8s-deployment.yaml'
+                sh 'kubectl apply -f k8s-service.yaml'
+            }
+        }
+        */
+    }
+
+    post {
+        success {
+            echo "✅ FoodDash Website Image Pushed Successfully!"
+        }
+
+        failure {
+            echo "❌ FoodDash Pipeline Failed!"
+        }
+    }
+}
